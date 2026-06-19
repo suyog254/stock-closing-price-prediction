@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quotient · Close Price Estimator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="grid-overlay"></div>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <span class="logo-mark">Q</span>
+    <span class="logo-text">QUOTIENT</span>
+    <span class="logo-sub">Close Price Estimator</span>
+  </div>
+  <div class="topbar-right">
+    <span class="dot dot-live"></span>
+    <span class="status-text">MODEL ONLINE — Linear Regression</span>
+  </div>
+</header>
+
+<main class="layout">
+
+  <!-- INPUT PANEL -->
+  <section class="panel panel-input">
+    <div class="panel-head">
+      <h2>Session Inputs</h2>
+      <span class="eyebrow">OHLV</span>
+    </div>
+
+    <form action="/predict" method="post" class="input-form">
+
+      <div class="field">
+        <label for="open">Open</label>
+        <input id="open" type="number" step="any" name="open" placeholder="0.00" required value="{{ result.open if result else '' }}">
+        <span class="field-unit">USD</span>
+      </div>
+
+      <div class="field">
+        <label for="high">High</label>
+        <input id="high" type="number" step="any" name="high" placeholder="0.00" required value="{{ result.high if result else '' }}">
+        <span class="field-unit">USD</span>
+      </div>
+
+      <div class="field">
+        <label for="low">Low</label>
+        <input id="low" type="number" step="any" name="low" placeholder="0.00" required value="{{ result.low if result else '' }}">
+        <span class="field-unit">USD</span>
+      </div>
+
+      <div class="field">
+        <label for="volume">Volume</label>
+        <input id="volume" type="number" step="any" name="volume" placeholder="0" required value="{{ result.volume if result else '' }}">
+        <span class="field-unit">SHR</span>
+      </div>
+
+      <button type="submit" class="run-btn">
+        <span>Run Prediction</span>
+        <span class="run-btn-arrow">→</span>
+      </button>
+
+      <p class="disclaimer">Statistical estimate only. Not investment advice.</p>
+    </form>
+  </section>
+
+  <!-- RESULT PANEL -->
+  <section class="panel panel-result">
+    {% if result %}
+      <div class="panel-head">
+        <h2>Predicted Close</h2>
+        <span class="eyebrow">{{ result.time }}</span>
+      </div>
+
+      <div class="result-hero">
+        <span class="result-currency">$</span>
+        <span class="result-figure">{{ "%.2f"|format(result.prediction) }}</span>
+        <span class="result-badge result-badge-{{ result.direction }}">
+          {% if result.direction == 'up' %}▲{% else %}▼{% endif %}
+          {{ "%.2f"|format(result.change_pct) }}%
+        </span>
+      </div>
+      <p class="result-sub">{{ "+" if result.direction == 'up' else "" }}{{ "%.2f"|format(result.change) }} vs. open price</p>
+
+      <div class="bars">
+        {% set vals = [('Open', result.open), ('Low', result.low), ('High', result.high), ('Predicted', result.prediction)] %}
+        {% set maxv = vals|map(attribute=1)|max %}
+        {% for label, v in vals %}
+        <div class="bar-row">
+          <span class="bar-label">{{ label }}</span>
+          <div class="bar-track">
+            <div class="bar-fill {{ 'bar-fill-predicted' if label == 'Predicted' else '' }}" style="width: {{ (v / maxv * 100) if maxv else 0 }}%;"></div>
+          </div>
+          <span class="bar-value">{{ "%.2f"|format(v) }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="panel-head">
+        <h2>Predicted Close</h2>
+        <span class="eyebrow">—</span>
+      </div>
+      <div class="empty-state">
+        <span class="empty-glyph">＄</span>
+        <p>Enter session inputs and run a prediction to see the estimated closing price here.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- HISTORY PANEL -->
+  <section class="panel panel-history">
+    <div class="panel-head">
+      <h2>Session Log</h2>
+      <span class="eyebrow">LAST {{ history|length }}</span>
+    </div>
+
+    {% if history %}
+    <table class="history-table">
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Open</th>
+          <th>High</th>
+          <th>Low</th>
+          <th>Predicted</th>
+          <th>Δ%</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in history %}
+        <tr>
+          <td>{{ row.time }}</td>
+          <td>{{ "%.2f"|format(row.open) }}</td>
+          <td>{{ "%.2f"|format(row.high) }}</td>
+          <td>{{ "%.2f"|format(row.low) }}</td>
+          <td class="history-pred">{{ "%.2f"|format(row.prediction) }}</td>
+          <td class="history-delta history-delta-{{ row.direction }}">
+            {% if row.direction == 'up' %}▲{% else %}▼{% endif %} {{ "%.2f"|format(row.change_pct) }}%
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state empty-state-small">
+      <p>No predictions yet this session.</p>
+    </div>
+    {% endif %}
+  </section>
+
+</main>
+
+<footer class="footbar">
+  <span>Model: Linear Regression · Scaler: StandardScaler · Features: Open, High, Low, Volume</span>
+</footer>
+
+</body>
+</html>
